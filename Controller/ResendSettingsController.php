@@ -15,18 +15,29 @@ class ResendSettingsController extends BaseController
     public function show(): void
     {
         $this->assertAdmin();
+        $this->renderSettings();
+    }
 
+    private function renderSettings(?array $invalidSender = null): void
+    {
         $config = new ResendConfig($this->container);
+        $hasSettingsKit = in_array(
+            ['template' => 'plugins/Harbor/Assets/js/kit-settings.js'],
+            $this->hook->getListeners('template:layout:js'),
+            true
+        );
 
         $this->response->html($this->helper->layout->config('Resend:config/settings', [
-            'title'          => t('Settings') . ' &gt; Resend',
+            'title'          => t('Settings') . ' &gt; ' . t('Resend'),
             'masked_key'     => $config->maskedKey(),
             'key_source'     => $config->keySource(),
-            'from_address'   => $config->fromAddress(),
-            'from_name'      => $config->fromName(),
+            'from_address'   => $invalidSender['from_address'] ?? $config->fromAddress(),
+            'from_name'      => $invalidSender['from_name'] ?? $config->fromName(),
+            'address_error'  => $invalidSender === null ? '' : t('The from address is not a valid email address.'),
             'is_active'      => $this->helper->mail->getMailTransport() === 'resend',
             'mail_config_ui' => (bool) MAIL_CONFIGURATION,
-        ]));
+            'has_settings_kit' => $hasSettingsKit,
+        ]), $invalidSender === null ? 200 : 422);
     }
 
     public function save(): void
@@ -40,17 +51,17 @@ class ResendSettingsController extends BaseController
         }
 
         $fromAddress = trim((string) ($values['from_address'] ?? ''));
+        $fromName = (string) ($values['from_name'] ?? '');
         if ($fromAddress !== '' && filter_var($fromAddress, FILTER_VALIDATE_EMAIL) === false) {
-            $this->flash->failure(t('The from address is not a valid email address.'));
-            $this->response->redirect($this->helper->url->to('ResendSettingsController', 'show', ['plugin' => 'Resend']));
+            $this->renderSettings(['from_address' => $fromAddress, 'from_name' => $fromName]);
             return;
         }
 
         $saved = (new ResendConfig($this->container))->save(
             (string) ($values['api_key'] ?? ''),
-            ! empty($values['remove_key']),
+            ($values['api_key_remove'] ?? $values['remove_key'] ?? '') === '1',
             $fromAddress,
-            (string) ($values['from_name'] ?? '')
+            $fromName
         );
 
         if ($saved) {
