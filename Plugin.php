@@ -21,6 +21,9 @@ class Plugin extends Base
         $this->emailClient->setTransport('resend', Resend::class);
 
         $this->hook->on('template:config:sidebar', ['template' => 'Resend:config/sidebar']);
+        $this->hook->on('kit:modules', static fn (string $controller, ?string $plugin): array =>
+            $controller === 'ResendSettingsController' && $plugin === 'Resend' ? ['settings'] : []
+        );
 
         $this->applicationAccessMap->add('ResendSettingsController', ['show', 'save'], Role::APP_ADMIN);
 

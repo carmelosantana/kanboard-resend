@@ -16,9 +16,9 @@ class ResendBodyOnlyLayoutHelper extends \Kanboard\Helper\LayoutHelper
     }
 }
 
-class ResendSettingsControllerTest extends Base
+abstract class ResendSettingsTestCase extends Base
 {
-    private string $html = '';
+    protected string $html = '';
 
     protected function setUp(): void
     {
@@ -26,9 +26,9 @@ class ResendSettingsControllerTest extends Base
         $this->container['helper']->register('layout', ResendBodyOnlyLayoutHelper::class);
     }
 
-    private array $flashes = [];
+    protected array $flashes = [];
 
-    private function stub(array $formValues, bool $admin = true): void
+    protected function stub(array $formValues, bool $admin = true): void
     {
         $session = $this->getMockBuilder(\Kanboard\Core\User\UserSession::class)
             ->setConstructorArgs([$this->container])->onlyMethods(['isAdmin', 'getId', 'isLogged', 'getRole'])->getMock();
@@ -59,24 +59,27 @@ class ResendSettingsControllerTest extends Base
         $this->container['response'] = $response;
     }
 
-    private function seed(array $settings): void
+    protected function seed(array $settings): void
     {
         $this->container['configModel']->save($settings);
         $this->container['memoryCache']->flush();
     }
 
-    private function setting(string $key): string
+    protected function setting(string $key): string
     {
         $this->container['memoryCache']->flush();
         return (string) $this->container['configModel']->get($key, '');
     }
 
-    private function show(): void
+    protected function show(): void
     {
         $this->stub([]);
         (new ResendSettingsController($this->container))->show();
     }
+}
 
+class ResendSettingsControllerTest extends ResendSettingsTestCase
+{
     private function save(array $values, bool $admin = true): void
     {
         $this->stub($values, $admin);
@@ -127,11 +130,29 @@ class ResendSettingsControllerTest extends Base
         $this->assertSame('', $this->setting(ResendConfig::KEY));
     }
 
+    public function testSaveApiKeyRemoveClearsKey(): void
+    {
+        $this->seed([ResendConfig::KEY => 're_gone']);
+        $this->save(['api_key_remove' => '1']);
+        $this->assertSame('', $this->setting(ResendConfig::KEY));
+    }
+
     public function testInvalidFromAddressRejected(): void
     {
         $this->seed([ResendConfig::KEY => 're_keep', ResendConfig::FROM_ADDRESS => 'old@x.io']);
         $this->save(['api_key' => 're_other', 'from_address' => 'not-an-email', 'from_name' => '']);
-        $this->assertArrayHasKey('failure', $this->flashes);
+        $document = \Dom\HTMLDocument::createFromString($this->html, LIBXML_NOERROR);
+        $input = $document->querySelector('input[name="from_address"][aria-invalid="true"]');
+        $this->assertNotNull($input);
+        $this->assertSame('not-an-email', $input->getAttribute('value'));
+        $error = $document->querySelector('[data-part="error"]:not([hidden])');
+        $this->assertNotNull($error);
+        $this->assertContains($error->id, explode(' ', $input->getAttribute('aria-describedby')));
+        $this->assertSame('The from address is not a valid email address.', trim($error->textContent));
+        $state = $document->querySelector('[data-slot="save-bar"] [data-part="state"]');
+        $this->assertNotNull($state);
+        $this->assertSame('1 field needs fixing', trim($state->textContent));
+        $this->assertStringNotContainsString('re_other', $this->html);
         $this->assertSame('re_keep', $this->setting(ResendConfig::KEY));
         $this->assertSame('old@x.io', $this->setting(ResendConfig::FROM_ADDRESS));
     }
