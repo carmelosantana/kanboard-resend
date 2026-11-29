@@ -1,10 +1,14 @@
 {
     "name": "Resend",
     "description": "Send all Kanboard email through the Resend HTTP API.",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "author": "Carmelo Santana",
     "homepage": "https://github.com/carmelosantana/kanboard-resend",
     "license": "MIT",
     "kanboard_version": ">=1.2.47",
-    "php_version": ">=8.4"
+    "php_version": ">=8.4",
+    "requires": [],
+    "recommends": [
+        { "plugin": "Harbor", "min_version": "2.3.0", "reason": "the shared admin settings layout; the settings page works with core styles without it" }
+    ]
 }
