@@ -41,7 +41,7 @@ class ResendTransportTest extends Base
         $this->container['logger'] = new class($logs) extends \Psr\Log\AbstractLogger {
             private $logs;
             public function __construct(array &$logs) { $this->logs = &$logs; }
-            public function log($level, $message, array $context = array()) { $this->logs[] = [$level, (string) $message]; }
+            public function log($level, \Stringable|string $message, array $context = array()): void { $this->logs[] = [$level, (string) $message]; }
         };
         $this->container['configModel']->save([
             ResendConfig::KEY   => 're_test',
