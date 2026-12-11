@@ -22,13 +22,11 @@ class CurlHttpClient implements HttpClient
 
         $response = curl_exec($ch);
         if ($response === false) {
-            $error = curl_error($ch);
-            curl_close($ch);
-            return [0, $error];
+            return [0, curl_error($ch)];
         }
 
+        // No curl_close(): it has had no effect since PHP 8.0 and is deprecated in 8.5.
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        curl_close($ch);
 
         return [$status, (string) $response];
     }
