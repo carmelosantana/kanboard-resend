@@ -171,6 +171,73 @@ class ResendTransportTest extends Base
         $this->assertKeyNeverLogged();
     }
 
+    private function resultOf(HttpClient $http): ?array
+    {
+        $t = new Resend($this->container);
+        $t->setHttpClient($http);
+        $this->assertNull($t->lastResult(), 'nothing sent yet');
+        $t->sendEmail('bob@example.com', 'Bob', 'Hello', '<p>Hi</p>', 'Alice', '');
+        return $t->lastResult();
+    }
+
+    // Catches: an exit of sendEmail() that leaves no outcome, or reports a refused email as sent.
+    public function testLastResultReportsTheOutcome(): void
+    {
+        $this->assertSame(['ok' => true, 'http_status' => 200, 'error' => null], $this->resultOf(new FakeHttpClient()));
+        $this->assertSame(
+            ['ok' => false, 'http_status' => 403, 'error' => 'Resend: HTTP 403: The example.com domain is not verified.'],
+            $this->resultOf(new FakeHttpClient([403, '{"message":"The example.com domain is not verified."}']))
+        );
+        $this->assertSame(
+            ['ok' => false, 'http_status' => 0, 'error' => 'Resend: request failed: Could not resolve host'],
+            $this->resultOf(new FakeHttpClient([0, 'Could not resolve host']))
+        );
+        $this->assertSame(
+            ['ok' => false, 'http_status' => 0, 'error' => 'Resend: Call to undefined function curl_init() with [redacted]'],
+            $this->resultOf(new ThrowingHttpClient())
+        );
+
+        $this->container['configModel']->save([ResendConfig::KEY => '']);
+        $this->container['memoryCache']->flush();
+        $this->assertSame(
+            ['ok' => false, 'http_status' => 0, 'error' => 'Resend: no API key configured; email to bob@example.com not sent'],
+            $this->resultOf(new FakeHttpClient())
+        );
+    }
+
+    // Catches: a stale failure after a later success, and a transport that loses it between calls.
+    public function testLastResultIsReplacedAndReadFromTheSharedTransport(): void
+    {
+        $client = new \Kanboard\Core\Mail\Client($this->container);
+        $client->setTransport('resend', Resend::class);
+        $client->getTransport('resend')->setHttpClient(new FakeHttpClient([500, 'down']));
+        $client->getTransport('resend')->sendEmail('bob@example.com', 'Bob', 'Hello', '<p>Hi</p>', 'Alice', '');
+        $this->assertFalse($client->getTransport('resend')->lastResult()['ok']);
+
+        $client->getTransport('resend')->setHttpClient(new FakeHttpClient());
+        $client->getTransport('resend')->sendEmail('bob@example.com', 'Bob', 'Hello', '<p>Hi</p>', 'Alice', '');
+        $this->assertSame(['ok' => true, 'http_status' => 200, 'error' => null], $client->getTransport('resend')->lastResult());
+    }
+
+    // Catches: cutting a long message before taking the key out, which leaves the key's first half behind.
+    public function testKeyNeverSurvivesInErrorsOrLogs(): void
+    {
+        $key = 're_LongSecretKeyForTheCutTest';
+        $this->container['configModel']->save([ResendConfig::KEY => $key]);
+        $this->container['memoryCache']->flush();
+        for ($pad = 150; $pad <= 210; $pad++) {
+            $text = str_repeat('x', $pad) . $key;
+            foreach ([[401, json_encode(['message' => $text])], [502, $text], [0, $text]] as $response) {
+                $result = $this->resultOf(new FakeHttpClient($response));
+                $this->assertLessThanOrEqual(200, mb_strlen($result['error']));
+                $this->assertStringNotContainsString('re_L', $result['error']);
+            }
+        }
+        foreach ($this->errors() as $message) {
+            $this->assertStringNotContainsString('re_L', $message);
+        }
+    }
+
     public function testInvalidUtf8IsSubstitutedNotDropped(): void
     {
         $http = new FakeHttpClient();

@@ -18,10 +18,22 @@ use Kanboard\Plugin\Resend\Plugin;
 class Resend extends Base implements ClientInterface
 {
     private ?HttpClient $http = null;
+    private ?array $lastResult = null;
 
     public function setHttpClient(HttpClient $http): void
     {
         $this->http = $http;
+    }
+
+    /**
+     * Outcome of the last sendEmail() in this request, or null before the first one. sendEmail() itself
+     * returns nothing and never throws, because Kanboard's mail job needs that.
+     *
+     * @return array{ok:bool, http_status:int, error:?string}|null http_status is 0 when Resend gave no answer
+     */
+    public function lastResult(): ?array
+    {
+        return $this->lastResult;
     }
 
     public static function formatAddress(string $email, string $name): string
@@ -42,21 +54,20 @@ class Resend extends Base implements ClientInterface
         try {
             $this->send($config, $key, $recipientEmail, $recipientName, $subject, $html, $authorName, $authorEmail);
         } catch (\Throwable $e) {
-            $message = 'Resend: ' . $e->getMessage();
-            $this->logger->error($key === '' ? $message : str_replace($key, '[redacted]', $message));
+            $this->fail(0, 'Resend: ' . $this->redact($e->getMessage(), $key));
         }
     }
 
     private function send(ResendConfig $config, string $key, $recipientEmail, $recipientName, $subject, $html, $authorName, $authorEmail): void
     {
         if ($key === '') {
-            $this->logger->error('Resend: no API key configured; email to ' . $recipientEmail . ' not sent');
+            $this->fail(0, 'Resend: no API key configured; email to ' . $recipientEmail . ' not sent');
             return;
         }
 
         $payload = [
             'from'    => self::formatAddress(
-                $config->fromAddress() ?: $this->helper->mail->getMailSenderAddress(),
+                $config->senderAddress(),
                 $config->fromName() ?: (string) $authorName
             ),
             'to'      => [self::formatAddress((string) $recipientEmail, (string) $recipientName)],
@@ -85,17 +96,30 @@ class Resend extends Base implements ClientInterface
 
         if ($status >= 200 && $status < 300) {
             $id = json_decode($body, true)['id'] ?? '?';
+            $this->lastResult = ['ok' => true, 'http_status' => $status, 'error' => null];
             $this->logger->debug('Resend: sent to ' . $recipientEmail . ', id ' . $id);
             return;
         }
 
-        $this->logger->error(str_replace($key, '[redacted]', $this->describeFailure($status, $body)));
+        $this->fail($status, $this->describeFailure($status, $body, $key));
     }
 
-    private function describeFailure(int $status, string $body): string
+    private function fail(int $status, string $message): void
     {
+        $this->lastResult = ['ok' => false, 'http_status' => $status, 'error' => mb_substr($message, 0, 200)];
+        $this->logger->error($message);
+    }
+
+    private function redact(string $text, string $key): string
+    {
+        return $key === '' ? $text : str_replace($key, '[redacted]', $text);
+    }
+
+    private function describeFailure(int $status, string $body, string $key): string
+    {
+        // Redact before cutting: a cut through the key would leave its first characters behind.
         if ($status === 0) {
-            return 'Resend: request failed: ' . mb_substr($body, 0, 200);
+            return 'Resend: request failed: ' . mb_substr($this->redact($body, $key), 0, 200);
         }
 
         $decoded = json_decode($body, true);
@@ -103,6 +127,6 @@ class Resend extends Base implements ClientInterface
             ? (string) $decoded['message']
             : trim(preg_replace('/\s+/', ' ', strip_tags($body)));
 
-        return 'Resend: HTTP ' . $status . ': ' . mb_substr($message, 0, 200);
+        return 'Resend: HTTP ' . $status . ': ' . mb_substr($this->redact($message, $key), 0, 200);
     }
 }
