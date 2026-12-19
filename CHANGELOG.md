@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 — 2026-12-19
+
+- Add the `resend_status` MCP tool: an app admin's agent can check whether mail is set up to leave through Resend. It sends nothing and never returns the key. It needs McpServer 0.7.0.
+- `Transport\Resend::lastResult()` tells a caller whether the last email was accepted, so a test email can report a refusal.
+- Fixed: when Resend repeated the API key in a long error, the cut could leave the first characters of the key in the log.
+
 ## 1.1.1 — 2026-12-11
 
 - Removed a PHP 8.5 deprecation (`curl_close`).

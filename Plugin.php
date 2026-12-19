@@ -14,7 +14,7 @@ use Kanboard\Plugin\Resend\Transport\Resend;
  */
 class Plugin extends Base
 {
-    public const VERSION = '1.1.1';
+    public const VERSION = '1.2.0';
 
     public function initialize(): void
     {
@@ -29,6 +29,12 @@ class Plugin extends Base
 
         $this->route->addRoute('resend/settings', 'ResendSettingsController', 'show', 'Resend');
         $this->route->addRoute('resend/save', 'ResendSettingsController', 'save', 'Resend');
+    }
+
+    /** Called by McpServer when it is installed; see mcp-tools.json. */
+    public function getMcpHandlers(): array
+    {
+        return ['checkStatus' => (new Model\McpStatus($this->container))->checkStatus(...)];
     }
 
     public function getPluginName(): string
