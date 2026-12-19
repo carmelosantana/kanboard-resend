@@ -34,6 +34,25 @@ env[RESEND_API_KEY] = $RESEND_API_KEY
 
 Storing the key in **Settings → Resend** avoids this.
 
+## MCP tools
+
+With [McpServer](https://github.com/carmelosantana/kanboard-mcp-server) ≥ 0.7.0, agents get one read tool on the admin endpoint (`/mcp/admin`). It also works with a read-only token.
+
+| Tool | Action | Who may call it | What it returns |
+|------|--------|-----------------|-----------------|
+| `resend_status` | `check` | app admins | the active transport, whether a key is set, the sender, and a list of problems |
+
+`problems` can hold:
+
+| Code | Meaning |
+|------|---------|
+| `no_api_key` | No key is set, so every email sent through Resend is dropped. |
+| `not_active_transport` | Kanboard sends through another transport. |
+| `invalid_from_address` | The sender address in use is not a valid email address. |
+| `custom_api_url` | `RESEND_API_URL` points somewhere other than Resend. |
+
+The tool reads configuration only. It never contacts Resend and never returns any part of the key. `ready` does not prove that the domain is verified or that the key is accepted. For that, send a test email with [Steward](https://github.com/carmelosantana/kanboard-steward) ≥ 1.5.0.
+
 ## Troubleshooting
 
 Failed sends are logged through Kanboard's logger (the API key is never logged), for example:

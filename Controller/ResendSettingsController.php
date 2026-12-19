@@ -21,6 +21,7 @@ class ResendSettingsController extends BaseController
     private function renderSettings(?array $invalidSender = null): void
     {
         $config = new ResendConfig($this->container);
+        $status = $config->status();
         $hasSettingsKit = in_array(
             ['template' => 'plugins/Harbor/Assets/js/kit-settings.js'],
             $this->hook->getListeners('template:layout:js'),
@@ -30,12 +31,12 @@ class ResendSettingsController extends BaseController
         $this->response->html($this->helper->layout->config('Resend:config/settings', [
             'title'          => t('Settings') . ' &gt; ' . t('Resend'),
             'masked_key'     => $config->maskedKey(),
-            'key_source'     => $config->keySource(),
+            'key_source'     => $status['api_key'],
             'from_address'   => $invalidSender['from_address'] ?? $config->fromAddress(),
             'from_name'      => $invalidSender['from_name'] ?? $config->fromName(),
             'address_error'  => $invalidSender === null ? '' : t('The from address is not a valid email address.'),
-            'is_active'      => $this->helper->mail->getMailTransport() === 'resend',
-            'mail_config_ui' => (bool) MAIL_CONFIGURATION,
+            'is_active'      => $status['active_transport'] === 'resend',
+            'mail_config_ui' => ! $status['transport_locked'],
             'has_settings_kit' => $hasSettingsKit,
         ]), $invalidSender === null ? 200 : 422);
     }

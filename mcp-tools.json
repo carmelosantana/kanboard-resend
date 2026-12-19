@@ -1,0 +1,19 @@
+{
+    "plugin": "Resend",
+    "version": "1.2.0",
+    "tools": [
+        {
+            "name": "resend_status",
+            "title": "Resend email status",
+            "description": "Resend: check whether Kanboard email is set up to send through the Resend API. Returns the active mail transport, whether an API key is set, the sender address and a list of problems. It reads configuration only and sends nothing, so it cannot confirm that the domain is verified or that an email arrived; to prove delivery, send a test email with Steward. App admin only. A person enters the API key in Settings > Resend.",
+            "profiles": ["admin"],
+            "readTokens": true,
+            "annotations": {"readOnlyHint": true},
+            "argumentSchemas": {},
+            "actions": [
+                {"name": "check", "handler": "checkStatus", "params": {"required": [], "optional": []}, "errors": []}
+            ]
+        }
+    ],
+    "errors": {}
+}

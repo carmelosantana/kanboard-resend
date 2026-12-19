@@ -1,7 +1,7 @@
 {
     "name": "Resend",
     "description": "Send all Kanboard email through the Resend HTTP API.",
-    "version": "1.1.1",
+    "version": "1.2.0",
     "author": "Carmelo Santana",
     "homepage": "https://github.com/carmelosantana/kanboard-resend",
     "license": "MIT",
@@ -9,6 +9,8 @@
     "php_version": ">=8.4",
     "requires": [],
     "recommends": [
-        { "plugin": "Harbor", "min_version": "2.3.0", "reason": "the shared admin settings layout; the settings page works with core styles without it" }
+        { "plugin": "Harbor", "min_version": "2.3.0", "reason": "the shared admin settings layout; the settings page works with core styles without it" },
+        { "plugin": "McpServer", "min_version": "0.7.0", "reason": "lets agents check the mail setup" },
+        { "plugin": "Steward", "min_version": "1.5.0", "reason": "sends a test email and reports whether Resend accepted it" }
     ]
 }
